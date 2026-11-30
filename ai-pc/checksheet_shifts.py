@@ -127,6 +127,30 @@ def rotations(db, plant='', now=None):
     return sorted(result, key=lambda r: (r['base'], r['section']))
 
 
+def line_shifts(db, plant='', now=None):
+    """The shift each Checksheet line is on now, or its latest one, for the OT status line cards."""
+    now = now or datetime.now(timezone.utc)
+    if status(db, now)['state'] != 'live':
+        return []
+    row = db.execute('SELECT payload FROM checksheet_board_state WHERE id=1').fetchone()
+    feed = json.loads(row['payload']) if row and row['payload'] else {}
+    by_line = {}
+    for shift in feed.get('shifts', []):
+        base, section = GROUPS[shift['groupId']]
+        if (plant and plant != base) or instant(shift['startAt']) > now:
+            continue
+        by_line.setdefault((base, section, shift['line']), []).append(shift)
+    result = []
+    for (base, section, line), shifts in by_line.items():
+        # Same rule as the board: a shift still on wins over an older finished one.
+        current = [s for s in shifts if now < instant(s['greyAt'])]
+        shift = max(current or shifts, key=lambda item: instant(item['startAt']))
+        state = 'finished' if now >= instant(shift['greyAt']) else 'grace' if now >= instant(shift['endAt']) else 'active'
+        result.append({'base': base, 'section': section, 'state': state,
+                       **{key: shift[key] for key in ('line', 'shiftId', 'date', 'shift', 'overtime', 'startAt', 'endAt', 'greyAt', 'graceMinutes', 'employeeIds')}})
+    return sorted(result, key=lambda r: (r['base'], r['section'], r['line']))
+
+
 def decorate(db, employees, now=None):
     now = now or datetime.now(timezone.utc)
     health = status(db, now)

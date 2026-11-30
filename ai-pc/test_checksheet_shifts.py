@@ -201,6 +201,19 @@ class ChecksheetShiftTests(unittest.TestCase):
             self.assertEqual([r['base'] for r in shifts.rotations(db, 'SENDAYAN', now)], ['SENDAYAN'])
             self.assertEqual(shifts.rotations(db, now=now+timedelta(seconds=91)), [])
 
+    def test_line_shifts_pick_current_then_latest(self):
+        old = record(id='abb2-old', shiftId='old', startAt='2026-11-01T00:00:00Z', endAt='2026-11-01T08:15:00Z', greyAt='2026-11-01T08:45:00Z')
+        on = record(id='abb2-now', shiftId='now', overtime=True, startAt='2026-11-02T00:00:00Z', endAt='2026-11-02T12:00:00Z', greyAt='2026-11-02T12:30:00Z')
+        done = record(id='abb3', line='ABB3', shiftId='abb3', startAt='2026-11-01T12:00:00Z', endAt='2026-11-01T20:00:00Z', greyAt='2026-11-01T20:30:00Z')
+        later = record(id='sdy1', line='SDY1', shiftId='sdy1', groupId='conversion-sendayan', startAt='2026-11-02T10:00:00Z', endAt='2026-11-02T18:00:00Z', greyAt='2026-11-02T18:30:00Z')
+        self.install(payload(old, on, done, later))
+        with self.store.connect() as db:
+            lines = shifts.line_shifts(db, now=NOW)
+            self.assertEqual([(l['base'], l['line'], l['shiftId'], l['state'], l['overtime']) for l in lines],
+                             [('PORT KLANG', 'ABB2', 'now', 'active', True), ('PORT KLANG', 'ABB3', 'abb3', 'finished', False)])
+            self.assertEqual(shifts.line_shifts(db, 'SENDAYAN', NOW), [])
+            self.assertEqual(shifts.line_shifts(db, now=NOW+timedelta(seconds=91)), [])
+
     def test_invalid_rotation_is_rejected(self):
         for rotation in ({'groupId': 'unknown', 'dayTeam': 'A', 'nightTeam': 'B', 'dayOt': True, 'nightOt': True},
                          {'groupId': 'conversion-port-klang', 'dayTeam': 'A', 'nightTeam': 'A', 'dayOt': True, 'nightOt': True},
