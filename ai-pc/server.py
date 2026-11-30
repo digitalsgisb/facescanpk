@@ -948,7 +948,7 @@ class Handler(BaseHTTPRequestHandler):
                 return {'employees':employees,'plant':plant,'schedules':[plant_workflows.schedule(db,r['id'],plant) for r in db.execute('SELECT id FROM schedules')],
                         'assignments':[],'settings':settings,'devices':[],
                         'recent_events':[],'revision':self.store.revision,'time':now_iso()}
-        return {'employees':employees,'plant':plant,'checksheet_sync':checksheet_shifts.status(db),'review_enabled':plant_workflows.review_enabled(db,plant),'attention_summary':self.store.attention_summary(db,employees,plant),
+        return {'employees':employees,'plant':plant,'checksheet_sync':checksheet_shifts.status(db),'checksheet_rotations':checksheet_shifts.rotations(db,plant),'review_enabled':plant_workflows.review_enabled(db,plant),'attention_summary':self.store.attention_summary(db,employees,plant),
                 'board_layouts':{base:plant_workflows.board_layout(db,base) for base in ({plant} if plant else {''}|{e.get('base','') for e in employees}|{r['base'] for r in db.execute('SELECT base FROM board_layouts')})},
                 'plant_controls':{base:plant_workflows.controls(self.store,db,base)['settings'] for base in {e.get('base','') for e in employees}},
                 'plant_templates':{base:[plant_workflows.schedule(db,r['id'],base) for r in db.execute('SELECT id FROM schedules')] for base in {e.get('base','') for e in employees}},

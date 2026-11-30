@@ -1,0 +1,71 @@
+/* OT status: one 06:00-to-10:00 strip per working group, so which team works when, and with or without OT, reads at a glance.
+   Amber is overtime; grey is normal hours; the maroon line is now. */
+
+.ot-page{display:grid;gap:16px}
+.ot-sync{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--t-md);color:var(--ink-3)}
+.ot-sync.is-off{padding:10px 14px;border:1px solid var(--warn-line);border-radius:var(--r-2);background:var(--warn-soft);color:var(--warn-ink)}
+
+/* ---------- Shift plan ---------- */
+.ot-plan{padding:0;overflow:hidden}
+.ot-axis,.ot-row{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:0 20px;align-items:center;padding:0 22px}
+.ot-axis{height:44px;border-bottom:1px solid var(--line);background:var(--surface-2);position:sticky;top:0;z-index:1}
+.ot-track{position:relative;height:100%;min-height:28px}
+.ot-axis .ot-track i{position:absolute;bottom:8px;transform:translateX(-50%);font-style:normal;font-size:var(--t-xs);color:var(--ink-4);font-variant-numeric:tabular-nums}
+.ot-axis .ot-track i:first-child{transform:none}
+.ot-axis .ot-track i:last-of-type{transform:translateX(-100%)}
+.ot-now-label{position:absolute;top:6px;transform:translateX(-50%);padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:var(--t-xs);font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.ot-division{padding:14px 0 8px;border-bottom:1px solid var(--line)}
+.ot-division:last-child{border-bottom:0}
+.ot-division h2{margin:0 0 6px;padding:0 22px;font-size:var(--t-lg)}
+.ot-division-empty{margin:0;padding:6px 22px 10px;font-size:var(--t-md);color:var(--ink-3)}
+
+.ot-row{min-height:52px}
+.ot-row-label{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;color:var(--ink-3)}
+.ot-row-label strong{display:block;font-size:var(--t-md);color:var(--ink-1);font-weight:650}
+.ot-row-label small{display:block;font-variant-numeric:tabular-nums}
+.ot-row.is-now .ot-row-label>svg{color:var(--accent)}
+
+/* The track: faint 3-hour guides, the bar, and the shared "now" line. */
+.ot-row .ot-track{height:52px;background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100%/28*3));background-position:calc(100%/28*0) 0}
+.ot-row .ot-track::after{content:"";position:absolute;top:0;bottom:0;left:var(--now);width:2px;margin-left:-1px;background:var(--accent);opacity:.85}
+.ot-bar{position:absolute;top:14px;height:24px;border-radius:var(--r-1);transform-origin:left;animation:ot-grow var(--dur-3) var(--ease-out) both}
+.ot-bar.is-no{background:var(--ink-4)}
+.ot-bar.is-ot{background:var(--warn)}
+.ot-row:not(.is-now) .ot-bar{opacity:.55}
+.ot-bar-missing{position:absolute;inset:14px 0 auto;height:24px;display:flex;align-items:center;padding:0 10px;border:1px dashed var(--line-strong);border-radius:var(--r-1);font-size:var(--t-sm);color:var(--ink-3);background:var(--surface)}
+@keyframes ot-grow{from{transform:scaleX(0)}to{transform:none}}
+
+.ot-badge{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;font-size:var(--t-xs);font-weight:700;white-space:nowrap}
+.ot-badge.is-ot{background:var(--warn-soft);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.ot-badge.is-no{background:var(--surface-3);color:var(--ink-2)}
+.ot-badge.is-unset{border:1px dashed var(--line-strong);color:var(--ink-3)}
+
+/* ---------- People ---------- */
+.ot-people .face-meter .is-ot{background:var(--warn)}
+.ot-people .face-meter .is-no{background:var(--ink-4)}
+.ot-people .face-meter .is-none{background:var(--line-strong)}
+.ot-people .face-tab.is-ot strong{color:var(--warn-ink)}
+.ot-people .face-toolbar .people-selects{flex-wrap:wrap}
+.ot-shift{display:inline-flex;align-items:center;gap:6px}
+.ot-state{display:block;font-weight:600;color:var(--ink-2)}
+.ot-state.is-active{color:var(--in-strong)}
+.ot-state.is-grace{color:var(--warn-ink)}
+.ot-state.is-off,.ot-state.is-finished{color:var(--ink-3)}
+.ot-clock{display:block}
+
+@media(prefers-reduced-motion:reduce){.ot-bar{animation:none}}
+/* The plan card sizes itself: below ~1000px of card width the labels sit above their tracks. */
+.ot-plan{container-type:inline-size}
+.ot-bar-missing{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:1000px){
+  .ot-axis,.ot-row{grid-template-columns:1fr;padding:0 16px}
+  .ot-axis>span{display:none}
+  .ot-row{padding-top:10px}
+  .ot-row .ot-track{height:40px}
+  .ot-bar,.ot-bar-missing{top:8px}
+  .ot-division h2{padding:0 16px}
+}
+@container (max-width:560px){
+  .ot-axis .ot-track i:nth-child(even){display:none}
+}

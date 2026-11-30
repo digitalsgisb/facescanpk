@@ -107,6 +107,26 @@ def status(db, now=None):
     return {'state': 'live' if fresh and not row['error'] else 'unavailable', 'updatedAt': row['received_at']}
 
 
+def rotations(db, plant='', now=None):
+    """Each division's planned Day/Night teams and OT for the OT status page; empty unless the feed is live."""
+    if status(db, now)['state'] != 'live':
+        return []
+    row = db.execute('SELECT payload FROM checksheet_board_state WHERE id=1').fetchone()
+    feed = json.loads(row['payload']) if row and row['payload'] else {}
+    result = []
+    for item in feed.get('rotations', []):
+        base, section = GROUPS[item['groupId']]
+        if plant and plant != base:
+            continue
+        teams = []
+        for name in ('Day', 'Night'):
+            overtime = item.get(name.lower()+'Ot')
+            start, end = ROTATION_HOURS[(name, overtime)] if overtime is not None else (None, None)
+            teams.append({'shift': name, 'team': item[name.lower()+'Team'], 'overtime': overtime, 'start': start, 'end': end})
+        result.append({'base': base, 'section': section, 'teams': teams})
+    return sorted(result, key=lambda r: (r['base'], r['section']))
+
+
 def decorate(db, employees, now=None):
     now = now or datetime.now(timezone.utc)
     health = status(db, now)
