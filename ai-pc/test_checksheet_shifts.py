@@ -189,7 +189,7 @@ class ChecksheetShiftTests(unittest.TestCase):
     def test_rotation_plan_for_ot_page(self):
         now = datetime(2026, 11, 17, 2, 0, tzinfo=timezone.utc)
         data = {'schema': 1, 'generatedAt': now.isoformat(), 'shifts': [], 'rotations': [
-            {'groupId': 'conversion-sendayan', 'dayTeam': 'B', 'nightTeam': 'A', 'dayOt': False, 'nightOt': None},
+            {'groupId': 'conversion-sendayan', 'dayTeam': 'D', 'nightTeam': 'C', 'dayOt': False, 'nightOt': None},
             {'groupId': 'conversion-port-klang', 'dayTeam': 'A', 'nightTeam': 'B', 'dayOt': True, 'nightOt': False}]}
         self.assertTrue(shifts.sync_once(self.store, ENV, Opener(data), now))
         with self.store.connect() as db:
@@ -197,7 +197,7 @@ class ChecksheetShiftTests(unittest.TestCase):
             self.assertEqual([(r['base'], r['section']) for r in plan], [('PORT KLANG', 'CONVERSION'), ('SENDAYAN', 'CONVERSION')])
             self.assertEqual(plan[0]['teams'], [{'shift': 'Day', 'team': 'A', 'overtime': True, 'start': '08:00', 'end': '20:00'},
                                                 {'shift': 'Night', 'team': 'B', 'overtime': False, 'start': '16:15', 'end': '00:30'}])
-            self.assertEqual(plan[1]['teams'][1], {'shift': 'Night', 'team': 'A', 'overtime': None, 'start': None, 'end': None})
+            self.assertEqual(plan[1]['teams'][1], {'shift': 'Night', 'team': 'C', 'overtime': None, 'start': None, 'end': None})
             self.assertEqual([r['base'] for r in shifts.rotations(db, 'SENDAYAN', now)], ['SENDAYAN'])
             self.assertEqual(shifts.rotations(db, now=now+timedelta(seconds=91)), [])
 
@@ -217,6 +217,7 @@ class ChecksheetShiftTests(unittest.TestCase):
     def test_invalid_rotation_is_rejected(self):
         for rotation in ({'groupId': 'unknown', 'dayTeam': 'A', 'nightTeam': 'B', 'dayOt': True, 'nightOt': True},
                          {'groupId': 'conversion-port-klang', 'dayTeam': 'A', 'nightTeam': 'A', 'dayOt': True, 'nightOt': True},
+                         {'groupId': 'conversion-sendayan', 'dayTeam': 'C', 'nightTeam': 'B', 'dayOt': True, 'nightOt': True},
                          {'groupId': 'conversion-port-klang', 'dayTeam': 'A', 'nightTeam': 'B', 'dayOt': 1, 'nightOt': True}):
             self.assertFalse(shifts.sync_once(self.store, ENV, Opener({**payload(), 'rotations': [rotation]}), NOW))
 

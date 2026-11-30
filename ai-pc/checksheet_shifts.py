@@ -12,6 +12,7 @@ GROUPS = {
     'roll-making-port-klang': ('PORT KLANG', 'ROLL MAKING'),
 }
 MAX_BYTES = 2_000_000
+PARTNER = {'A': 'B', 'B': 'A', 'C': 'D', 'D': 'C'}  # The two teams that share a rotation.
 KL = timezone(timedelta(hours=8))
 # Planned rotation hours, matching Checksheet: (start, end) per shift and OT choice; night ends the next day.
 ROTATION_HOURS = {('Day', False): ('08:00', '16:15'), ('Day', True): ('08:00', '20:00'),
@@ -58,7 +59,8 @@ def validate(payload, now):
     if not isinstance(rotations, list) or len({r.get('groupId') if isinstance(r, dict) else None for r in rotations}) != len(rotations):
         raise ValueError('Invalid rotation list')
     for row in rotations:
-        if row.get('groupId') not in GROUPS or row.get('dayTeam') not in ('A', 'B') or row.get('nightTeam') != ('B' if row['dayTeam'] == 'A' else 'A')                 or any(row.get(key) is not None and type(row.get(key)) is not bool for key in ('dayOt', 'nightOt')):
+        # Port Klang rotates teams A and B; Sendayan rotates C and D.
+        if row.get('groupId') not in GROUPS or row.get('dayTeam') not in PARTNER or row.get('nightTeam') != PARTNER[row['dayTeam']]                 or any(row.get(key) is not None and type(row.get(key)) is not bool for key in ('dayOt', 'nightOt')):
             raise ValueError('Invalid rotation')
     return payload
 

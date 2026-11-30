@@ -7,7 +7,8 @@ together or not at all, and every change is audited with the Checksheet user.
 import re
 
 FIELDS = ('team', 'line', 'checksheet_group', 'production_section', 'base')
-TEAMS = ('', 'A', 'B', 'N')
+# Shift teams each plant uses; Port Klang runs A and B, Sendayan C and D. N is normal hours.
+TEAMS = {'PORT KLANG': ('', 'A', 'B', 'N'), 'SENDAYAN': ('', 'C', 'D', 'N')}
 
 
 def _text(value, name, problem, limit=40):
@@ -40,12 +41,14 @@ def apply(store, db, data, device, plant, problem, now):
             raise problem('Only active Production employees can be changed from the Checksheet.', 403)
         after = dict(before)
         if 'team' in change:
-            if change['team'] not in TEAMS:
-                raise problem('Choose shift A, B or N.')
             after['team'] = change['team']
         for field, name in (('line', 'line'), ('production_section', 'section'), ('base', 'plant'), ('checksheet_group', 'FC group')):
             if field in change:
                 after[field] = _text(change[field], name, problem)
+        if 'team' in change or 'base' in change:
+            allowed = TEAMS.get((after.get('base') or '').strip().upper(), ('', 'A', 'B', 'C', 'D', 'N'))
+            if after.get('team', '') not in allowed:
+                raise problem('Choose shift %s, %s or N for this plant.' % allowed[1:3] if len(allowed) == 4 else 'Choose a valid shift team.')
         if not after.get('line'):
             raise problem('Choose a line.')
         if (after.get('line') or '').strip().upper() != 'FC':

@@ -25,7 +25,7 @@ function useNow(){
 const TABS=[
   ['ot','With OT','Working overtime on their current or latest shift.'],
   ['no','No OT','Working normal hours only.'],
-  ['none','Not linked','Smart Checksheet has no confirmed shift or team plan for these people. Teams C and D, and teams whose OT has not been set yet, show here.'],
+  ['none','Not linked','Smart Checksheet has no confirmed shift or team plan for these people. People without a team, and teams whose OT has not been set yet, show here.'],
 ];
 const STATE={active:'On shift',grace:'Shift ending',finished:'Finished'};
 

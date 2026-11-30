@@ -446,6 +446,10 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(put({'changed_by':'Exec','changes':[{'id':'P1','name':'Renamed'}]})[0],400)
         self.assertEqual(put({'changed_by':'Exec','changes':[{'id':'P1','team':'C'}]})[0],400)
         self.assertEqual(put({'changes':[{'id':'P1','team':'B'}]})[0],400)
+        # Sendayan runs teams C and D instead of A and B.
+        self.assertEqual(put({'changed_by':'Exec','changes':[{'id':'P2','base':'SENDAYAN','team':'D'}]})[0],200)
+        self.assertEqual(put({'changed_by':'Exec','changes':[{'id':'P2','team':'A'}]})[0],400)
+        self.assertEqual(put({'changed_by':'Exec','changes':[{'id':'P2','base':'PORT KLANG','team':'A'}]})[0],200)
         self.assertEqual(put({'changed_by':'Exec','changes':[{'id':'O1','team':'B'}]})[0],403)
         # One bad change refuses the whole batch.
         self.assertEqual(put({'changed_by':'Exec','changes':[{'id':'P1','team':'B'},{'id':'O1','team':'B'}]})[0],403)
@@ -459,7 +463,7 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.request('/api/employees/P1','PUT',{'name':'x'},h)[0],403)
         self.request('/api/auth/login','POST',{'password':'test-password-long-enough'})
         actors=[a['actor'] for a in self.request('/api/audit')[1]['audit'] if a['action']=='employee_assignment_from_checksheet']
-        self.assertEqual(len(actors),2)
+        self.assertEqual(len(actors),4)
         self.assertTrue(all(a.endswith(':Exec') for a in actors))
 
     def test_checksheet_manages_production_staff_and_locks_them_elsewhere(self):
