@@ -48,6 +48,12 @@ function boardGroupOrder(a,b){
   const section=name=>name==='OFFICE'?0:name==='CONVERSION'||name.startsWith('CONVERSION · ')?1:name==='ROLL MAKING'||name.startsWith('ROLL MAKING · ')?2:3;
   return section(a)-section(b)||rank(a.split(' · ').at(-1))-rank(b.split(' · ').at(-1))||a.localeCompare(b);
 }
+// Share of the group clocked in. Green from 90%, amber from 70%, red below.
+function AttendanceRate({people}){
+  if(!people.length)return null;
+  const rate=Math.round(people.filter(e=>e.status==='IN').length/people.length*100);
+  return <span className={'board-rate '+(rate>=90?'is-good':rate>=70?'is-fair':'is-low')} title={rate+'% clocked in'}>{rate}%</span>;
+}
 function BoardRow({name,workers,onDetails,settings,sort='position',cardLayout,editing=false,onCardSize,onCardMove,inSection=false,caption=false}){
   const office=isOfficeGroup(name,workers);
   const label=productionSection(workers[0])?(workers[0].line?.trim()||'Line unassigned'):(workers[0]?.department||'Department unassigned');
@@ -57,7 +63,7 @@ function BoardRow({name,workers,onDetails,settings,sort='position',cardLayout,ed
     return arranged.map(e=>cardLayout?<LayoutCard key={e.id} employee={e} layout={cardLayout} editing={editing} teamIds={ids} onSize={onCardSize} onMove={onCardMove}><BoardEmployee employee={e} onDetails={onDetails}/></LayoutCard>:<BoardEmployee key={e.id} employee={e} onDetails={onDetails}/>);
   };
   return <section className={'tv-department board-group '+(office?'office-group':'shift-group')+(teams.length===1?' single-team':'')} aria-label={name}>
-    {(!inSection||caption)&&<div className={'tv-department-title'+(caption?' board-line-title':'')} title={name}><h3>{label}</h3><small><b>{workers.filter(e=>e.status==='IN').length}</b> / {workers.length}</small>{!office&&teams.length===1&&<span className="board-solo-team">{teams[0][0]==='N'?'Normal hours':teams[0][0]}</span>}</div>}
+    {(!inSection||caption)&&<div className={'tv-department-title'+(caption?' board-line-title':'')} title={name}><h3>{label}</h3><small><b>{workers.filter(e=>e.status==='IN').length}</b> / {workers.length}</small><AttendanceRate people={workers}/>{!office&&teams.length===1&&<span className="board-solo-team">{teams[0][0]==='N'?'Normal hours':teams[0][0]}</span>}</div>}
     <div className="board-group-teams" style={office?undefined:{gridTemplateColumns:teams.map(([team])=>`minmax(0, ${(teams.length===1?1:teamColumnWeight(team))}fr)`).join(' ')}}>{teams.map(([team,members])=><section className={'board-team-row '+(office?'office-row':'shift-team-'+team.toLowerCase())+(!members.length?' empty-shift':'')} key={team} aria-label={office?'Office employees':team==='Unassigned'?'Team unassigned':'Team '+team}>
       {!office&&<h4 className={'board-team-strip team-'+team.toLowerCase()} title={team==='N'?'Normal working hours':team==='Unassigned'?'Team unassigned':'Team '+team}><span>{team==='Unassigned'?'Unassigned':'Team '+team}</span><small>{members.length?members.filter(e=>e.status==='IN').length+' / '+members.length:'—'}</small></h4>}
       <div className="tv-department-people">{cards(members)}{!members.length&&<span className="board-empty-team">—</span>}</div>
@@ -208,7 +214,7 @@ export function LiveBoard({employees,settings={},live,onDetails,soundControl,onA
   return <section ref={root} data-update-blocked={editing} className={'board-page redesigned-board '+(fit?'fit-all ':'')+(fullscreen?'tv-mode ':'')+(fullscreen&&!awake&&!editing?'controls-asleep ':'')+(custom?'custom-grid-board':mode==='large'?'large-photo-board':'native-overview-board')}>
     {resume&&<p className="tv-resume" role="status">Click anywhere on the board to fill the screen again</p>}<header className="board-header">
       <div className="board-brand"><img src="/1.png" alt="Sugihara"/><div><h2>Digital Attendance</h2><small>{chosen==='*'?'All plants':chosen}</small></div></div>
-      <div className="board-totals" aria-label="Attendance totals"><p className="board-headcount"><b>{visibleEmployees.filter(e=>e.status==='IN').length}</b><span>of {visibleEmployees.length} clocked in</span></p>
+      <div className="board-totals" aria-label="Attendance totals"><p className="board-headcount"><b>{visibleEmployees.filter(e=>e.status==='IN').length}</b><span>of {visibleEmployees.length} clocked in</span><AttendanceRate people={visibleEmployees}/></p>
         <span className={'board-live '+(live?'is-live':'is-down')} role="status" title={live?'Updates arrive as people scan':'Connection lost. Retrying on its own; no need to reload.'}><i/>{live?'Live':'Reconnecting…'}</span>
         {settings.checksheet_sync&&settings.checksheet_sync.state!=='disabled'&&settings.checksheet_sync.state!=='live'&&<span className="board-sync-warning" title="Checksheet shift sync unavailable. Shift labels may be out of date."><AlertTriangle size={14}/>Shifts not synced</span>}
       </div>
@@ -237,7 +243,7 @@ export function LiveBoard({employees,settings={},live,onDetails,soundControl,onA
       :<section key={'production '+block.plant+' '+block.clusters[0].key} className="board-production" aria-label="Production">
         <div className="board-production-label"><span>Production</span></div>
         <div className="board-production-body">{block.clusters.map(cluster=>{const people=cluster.rows.flatMap(([,w])=>w);return <div className={'board-section'+(cluster.rows.length>1?' has-lines':'')} key={cluster.key}>
-          <div className="board-section-label" title={cluster.key}><h3>{cluster.key}</h3><small><b>{people.filter(e=>e.status==='IN').length}</b> / {people.length}</small></div>
+          <div className="board-section-label" title={cluster.key}><h3>{cluster.key}</h3><small><b>{people.filter(e=>e.status==='IN').length}</b> / {people.length}</small><AttendanceRate people={people}/></div>
           <div className="board-section-rows">{cluster.rows.map(([name,workers])=><BoardRow key={name} name={name} workers={workers} settings={settings} onDetails={rowDetails} inSection caption={cluster.rows.length>1}/>)}</div>
         </div>})}</div>
       </section>)}{!shown.length&&<div className="empty">No visible groups. Use Edit layout to show hidden groups, or clear your filters.</div>}</div></div>

@@ -94,3 +94,12 @@
 .redesigned-board .board-section.has-lines>.board-section-label h3{font-size:11.5px;letter-spacing:-.01em}
 .redesigned-board:not(.custom-grid-board) .board-group{align-items:stretch}
 .redesigned-board:not(.custom-grid-board) .board-group>.tv-department-title{align-self:stretch;min-height:0}
+
+/* Attendance rate: a small pill under each label's count, and beside the header headcount. */
+.board-rate{display:inline-block;margin-top:2px;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:750;line-height:1.4;font-variant-numeric:tabular-nums}
+.board-rate.is-good{background:var(--in-soft);color:var(--in-ink)}
+.board-rate.is-fair{background:var(--warn-soft);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn-line)}
+.board-rate.is-low{background:var(--out-soft);color:var(--out-ink)}
+.redesigned-board.large-photo-board .board-rate{font-size:12.5px}
+.redesigned-board .board-line-title .board-rate{padding:0 4px;font-size:10px}
+.board-headcount .board-rate{align-self:center;margin:0 0 0 2px;font-size:12px}
