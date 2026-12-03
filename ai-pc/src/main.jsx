@@ -41,6 +41,7 @@ import './design-system.css';
 import './pages.css';
 import './people.css';
 import './overtime.css';
+import './board-header.css';
 
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const dateLabel = s => s ? new Intl.DateTimeFormat('en-MY',{timeZone:'Asia/Kuala_Lumpur',day:'numeric',month:'short',year:'numeric'}).format(new Date(s.includes('T')?s:s+'T12:00:00+08:00')) : '—';
@@ -108,12 +109,24 @@ function App(){
   useEffect(()=>{
     if(!auth?.signed_in)return;
     refresh();refreshHistory();
-    const stream=new EventSource('/api/events');let last=-1;
-    stream.onmessage=e=>{setLive(true);const r=JSON.parse(e.data).revision;if(r!==last){last=r;refresh();refreshHistory();}};
-    stream.onerror=()=>setLive(false);
-    const reconnect=()=>{if(document.visibilityState==='visible'){refresh();refreshHistory()}};
-    document.addEventListener('visibilitychange',reconnect);
-    return()=>{stream.close();document.removeEventListener('visibilitychange',reconnect)};
+    // The server pings at least every 15 s. A browser gives up on an event stream for good after
+    // a failed reconnect (server restart, network drop, proxy error), so we watch it ourselves:
+    // no message for 40 s, or a closed stream, means open a new one, backing off to 30 s between tries.
+    let stream=null,last=-1,heard=Date.now(),attempts=0,retry=null,stopped=false;
+    const open=()=>{
+      if(stopped)return;
+      clearTimeout(retry);retry=null;stream?.close();
+      heard=Date.now();stream=new EventSource('/api/events');
+      stream.onmessage=e=>{heard=Date.now();if(attempts){attempts=0;refresh();refreshHistory()}setLive(true);const r=JSON.parse(e.data).revision;if(r!==last){last=r;refresh();refreshHistory();}};
+      stream.onerror=()=>{setLive(false);if(stream.readyState===EventSource.CLOSED)schedule()};
+    };
+    const schedule=()=>{if(stopped||retry)return;attempts++;retry=setTimeout(open,Math.min(30000,1000*2**Math.min(attempts,5)))};
+    const watchdog=setInterval(()=>{if(Date.now()-heard>40000){setLive(false);stream?.close();schedule()}},5000);
+    const reconnect=()=>{if(document.visibilityState==='visible'){refresh();refreshHistory();if(Date.now()-heard>20000){attempts=0;open()}}};
+    const online=()=>{attempts=0;open()};
+    open();
+    document.addEventListener('visibilitychange',reconnect);window.addEventListener('online',online);
+    return()=>{stopped=true;clearTimeout(retry);clearInterval(watchdog);stream?.close();document.removeEventListener('visibilitychange',reconnect);window.removeEventListener('online',online)};
   },[auth?.signed_in,refresh,refreshHistory]);
   useEffect(()=>{if(!auth?.signed_in||!['overview','attention'].includes(page))return;const timer=setInterval(()=>{if(document.visibilityState==='visible')refresh()},60000);return()=>clearInterval(timer)},[page,auth?.signed_in,refresh]);
   useEffect(()=>{if(page==='audit'&&auth?.signed_in)api('/audit').then(d=>setAudit(d.audit)).catch(e=>setError(e.message))},[page,state?.revision,auth?.signed_in]);

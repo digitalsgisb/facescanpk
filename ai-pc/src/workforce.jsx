@@ -4,12 +4,12 @@ import './board-admin.css';
 import {filterBoardPlant} from './plant-view.js';
 import {employeeLocation} from './transfer-utils.js';
 import {syncLabel} from './employee-sync.js';
-import {paginateBoard,isOfficeGroup,teamColumnWeight,visibleBoardTeams,orderBoardGroups} from './board-layout.js';
+import {paginateBoard,isOfficeGroup,teamColumnWeight,rowTeams,orderBoardGroups,groupProductionTogether,boardSections} from './board-layout.js';
 import {productionSection,sortEmployees,employeeGroup} from './organisation.js';
 import {normalizeLayout,layoutGroups,moveGroup,orderCards,moveCardOrder} from './custom-layout.js';
 import {LayoutEditor,LayoutGroup,LayoutCard} from './layout-editor.jsx';
 import React,{useState,useMemo,useRef,useLayoutEffect,useEffect} from 'react';
-import {Users,Pencil,Clock3,Search,Monitor,Minimize2,Maximize2,ArrowUpDown,ChevronDown,LogIn,LogOut,LockKeyhole,X} from 'lucide-react';
+import {Users,Pencil,Clock3,Search,Monitor,Minimize2,Maximize2,ArrowUpDown,ChevronDown,LogIn,LogOut,LockKeyhole,X,SlidersHorizontal,AlertTriangle} from 'lucide-react';
 import {Morph} from './ui-kit.jsx';
 import {ScreenRest,useScreenRest,usePixelShift,readRestMinutes,saveRestMinutes,REST_CHOICES} from './tv-rest.jsx';
 
@@ -48,16 +48,16 @@ function boardGroupOrder(a,b){
   const section=name=>name==='OFFICE'?0:name==='CONVERSION'||name.startsWith('CONVERSION · ')?1:name==='ROLL MAKING'||name.startsWith('ROLL MAKING · ')?2:3;
   return section(a)-section(b)||rank(a.split(' · ').at(-1))-rank(b.split(' · ').at(-1))||a.localeCompare(b);
 }
-function BoardRow({name,workers,onDetails,settings,sort='position',cardLayout,editing=false,onCardSize,onCardMove}){
+function BoardRow({name,workers,onDetails,settings,sort='position',cardLayout,editing=false,onCardSize,onCardMove,inSection=false,caption=false}){
   const office=isOfficeGroup(name,workers);
   const label=productionSection(workers[0])?(workers[0].line?.trim()||'Line unassigned'):(workers[0]?.department||'Department unassigned');
-  const teams=office?[['',workers]]:visibleBoardTeams(workers);
+  const teams=rowTeams(name,workers);
   const cards=members=>{
     const sorted=sortPeople(members,sort,settings),arranged=cardLayout?orderCards(sorted,cardLayout.cardOrder):sorted,ids=arranged.map(e=>e.id);
     return arranged.map(e=>cardLayout?<LayoutCard key={e.id} employee={e} layout={cardLayout} editing={editing} teamIds={ids} onSize={onCardSize} onMove={onCardMove}><BoardEmployee employee={e} onDetails={onDetails}/></LayoutCard>:<BoardEmployee key={e.id} employee={e} onDetails={onDetails}/>);
   };
   return <section className={'tv-department board-group '+(office?'office-group':'shift-group')+(teams.length===1?' single-team':'')} aria-label={name}>
-    <div className="tv-department-title" title={name}><h3>{label}</h3><small><b>{workers.filter(e=>e.status==='IN').length}</b> / {workers.length}</small>{!office&&teams.length===1&&<span className="board-solo-team">{teams[0][0]==='N'?'Normal hours':teams[0][0]}</span>}</div>
+    {(!inSection||caption)&&<div className={'tv-department-title'+(caption?' board-line-title':'')} title={name}><h3>{label}</h3><small><b>{workers.filter(e=>e.status==='IN').length}</b> / {workers.length}</small>{!office&&teams.length===1&&<span className="board-solo-team">{teams[0][0]==='N'?'Normal hours':teams[0][0]}</span>}</div>}
     <div className="board-group-teams" style={office?undefined:{gridTemplateColumns:teams.map(([team])=>`minmax(0, ${(teams.length===1?1:teamColumnWeight(team))}fr)`).join(' ')}}>{teams.map(([team,members])=><section className={'board-team-row '+(office?'office-row':'shift-team-'+team.toLowerCase())+(!members.length?' empty-shift':'')} key={team} aria-label={office?'Office employees':team==='Unassigned'?'Team unassigned':'Team '+team}>
       {!office&&<h4 className={'board-team-strip team-'+team.toLowerCase()} title={team==='N'?'Normal working hours':team==='Unassigned'?'Team unassigned':'Team '+team}><span>{team==='Unassigned'?'Unassigned':'Team '+team}</span><small>{members.length?members.filter(e=>e.status==='IN').length+' / '+members.length:'—'}</small></h4>}
       <div className="tv-department-people">{cards(members)}{!members.length&&<span className="board-empty-team">—</span>}</div>
@@ -82,6 +82,22 @@ function BoardClockAction({employee:e,onClock,onDetails,onClose}){
     <div className="modal-body"><p>Currently <b className={'board-admin-status '+(e.status==='IN'?'in':'out')}>{e.status}</b>{shift.label?' · '+shift.label:''}</p>{error&&<p className="board-admin-error" role="alert">{error}</p>}</div>
     <footer className="modal-footer"><button className="secondary" disabled={busy} onClick={()=>{onClose();onDetails?.(e)}}>View details</button><button className={'primary board-admin-clock '+next.toLowerCase()} disabled={busy} onClick={clock}>{next==='IN'?<LogIn size={16}/>:<LogOut size={16}/>} {busy?'Saving…':'Clock '+next}</button></footer>
   </section></div>;
+}
+
+// Everything you set once lives behind one button, so the TV header stays a single slim strip.
+function BoardOptions({children,disabled}){
+  const [open,setOpen]=useState(false),box=useRef(null);
+  useEffect(()=>{
+    if(!open)return;
+    const away=e=>{if(!box.current?.contains(e.target))setOpen(false)};
+    const key=e=>{if(e.key==='Escape'){setOpen(false);box.current?.querySelector('button')?.focus()}};
+    document.addEventListener('pointerdown',away);document.addEventListener('keydown',key);
+    return()=>{document.removeEventListener('pointerdown',away);document.removeEventListener('keydown',key)};
+  },[open]);
+  return <div className="board-options" ref={box}>
+    <button type="button" className="secondary" aria-expanded={open} aria-haspopup="true" disabled={disabled} onClick={()=>setOpen(!open)}><SlidersHorizontal size={15}/> Board options</button>
+    {open&&<div className="board-options-panel" role="group" aria-label="Board options">{children}</div>}
+  </div>;
 }
 
 // TV mode survives a reload (an app update, a power blip) through sessionStorage, or a ?tv link for a kiosk browser shortcut.
@@ -130,7 +146,7 @@ export function LiveBoard({employees,settings={},live,onDetails,soundControl,onA
   useEffect(()=>{
     if(!fullscreen){setAwake(true);return}
     let timer;
-    const rest=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(controls.current?.contains(document.activeElement)){rest();return}setAwake(false)},6000)};
+    const rest=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(controls.current?.contains(document.activeElement)||controls.current?.querySelector('.board-options-panel')){rest();return}setAwake(false)},6000)};
     const wakeUp=()=>{setAwake(true);rest()};
     rest();
     const events=['pointermove','pointerdown','keydown'];events.forEach(e=>window.addEventListener(e,wakeUp));
@@ -143,11 +159,12 @@ export function LiveBoard({employees,settings={},live,onDetails,soundControl,onA
   const groups=useMemo(()=>{
     const collect=rows=>Object.entries(rows.reduce((out,e)=>{(out[boardGroupName(e)]||=[]).push(e);return out},{}));
     const grouped=collect(people).sort(([a],[b])=>boardGroupOrder(a,b));
-    return orderBoardGroups(grouped,collect(visibleEmployees)).map(([name,workers])=>[name,sortPeople(workers,'position').sort((a,b)=>isOfficeGroup(name,workers)?0:(a.team||'').localeCompare(b.team||''))]);
+    return groupProductionTogether(orderBoardGroups(grouped,collect(visibleEmployees))).map(([name,workers])=>[name,sortPeople(workers,'position').sort((a,b)=>isOfficeGroup(name,workers)?0:(a.team||'').localeCompare(b.team||''))]);
   },[people,employees,chosen]);
   const pages=useMemo(()=>paginateBoard(groups,dimensions),[groups,dimensions]);
   const currentPage=Math.min(page,pages.length-1),shown=custom?layoutGroups(groups,layout).filter(([name])=>editing||!layout.groups[name]?.hidden):fit&&mode==='large'?pages[currentPage]:groups;
   const groupNames=layoutGroups(groups,layout).map(([name])=>name);
+  const rowDetails=editing?undefined:clockUnlocked&&canAdjust?(e=>setSelected(e.id)):onDetails;
   const shownCount=shown.reduce((sum,[,workers])=>sum+workers.length,0);
   // Browsers drop full screen on every reload and only allow it back after a click or key press.
   // Until then the board still fills the window, the page behind it cannot scroll, and the next click restores full screen.
@@ -189,24 +206,41 @@ export function LiveBoard({employees,settings={},live,onDetails,soundControl,onA
   async function toggleFullscreen(){if(fullscreen){if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});setFullscreen(false);return;}if(!fit&&mode==='large')setPage(0);setFit(true);setQuery('');setOnlyIn(false);setFullscreen(true);try{await root.current.requestFullscreen()}catch{/* the board still fills the window */}}
   async function admin(){if(document.fullscreenElement)await document.exitFullscreen();setFullscreen(false);onAdminControls?.();}
   return <section ref={root} data-update-blocked={editing} className={'board-page redesigned-board '+(fit?'fit-all ':'')+(fullscreen?'tv-mode ':'')+(fullscreen&&!awake&&!editing?'controls-asleep ':'')+(custom?'custom-grid-board':mode==='large'?'large-photo-board':'native-overview-board')}>
-    {resume&&<p className="tv-resume" role="status">Click anywhere on the board to fill the screen again</p>}<header className="board-header"><div className="board-brand"><img src="/1.png" alt="Sugihara"/><div><h2>Digital Attendance</h2><small>{chosen==='*'?'All plants':chosen}</small></div></div><div className="board-totals">{settings.checksheet_sync&&settings.checksheet_sync.state!=='disabled'&&<span className={settings.checksheet_sync.state==='live'?'checksheet-sync-live':'checksheet-sync-warning'}>{settings.checksheet_sync.state==='live'?'Checksheet shifts linked':'Checksheet shift sync unavailable'}</span>}<div><b>{visibleEmployees.filter(e=>e.status==='IN').length}</b><small>Clocked in</small></div><div><b>{visibleEmployees.length}</b><small>Employees</small></div><span className={'badge '+(live?'green':'amber')}>{live?'Live':'Reconnecting'}</span></div>
+    {resume&&<p className="tv-resume" role="status">Click anywhere on the board to fill the screen again</p>}<header className="board-header">
+      <div className="board-brand"><img src="/1.png" alt="Sugihara"/><div><h2>Digital Attendance</h2><small>{chosen==='*'?'All plants':chosen}</small></div></div>
+      <div className="board-totals" aria-label="Attendance totals"><p className="board-headcount"><b>{visibleEmployees.filter(e=>e.status==='IN').length}</b><span>of {visibleEmployees.length} clocked in</span></p>
+        <span className={'board-live '+(live?'is-live':'is-down')} role="status" title={live?'Updates arrive as people scan':'Connection lost. Retrying on its own; no need to reload.'}><i/>{live?'Live':'Reconnecting…'}</span>
+        {settings.checksheet_sync&&settings.checksheet_sync.state!=='disabled'&&settings.checksheet_sync.state!=='live'&&<span className="board-sync-warning" title="Checksheet shift sync unavailable. Shift labels may be out of date."><AlertTriangle size={14}/>Shifts not synced</span>}
+      </div>
       <div className="board-controls" ref={controls}>
-        {!plant&&<label className="board-plant-select">Plant<select disabled={editing||layoutBusy} aria-label="Plant shown on the board" value={chosen} onChange={e=>changePlant(e.target.value)}><option value="*">All plants</option>{locations.map(p=><option key={p}>{p}</option>)}</select></label>}
-        {!custom&&<div className="board-display" role="radiogroup" aria-label="Display">{DISPLAYS.filter(([v])=>!fullscreen||v!=='scroll').map(([v,label,help])=><button key={v} type="button" role="radio" aria-checked={display===v} title={help} disabled={editing} onClick={()=>chooseDisplay(v)}>{label}</button>)}</div>}
-        {soundControl}
-        {fullscreen&&!editing&&<button className="secondary" disabled={layoutBusy} onClick={editLayout}><Pencil size={15}/> Edit layout</button>}
-        <button className="secondary" onClick={toggleFullscreen}>{fullscreen?<Minimize2 size={15}/>:<Monitor size={15}/>} {fullscreen?'Exit TV':'TV fullscreen'}</button>
-        {canAdjust?(clockUnlocked?<><button className="secondary" disabled={editing} onClick={lockBoard}><LockKeyhole size={15}/> Lock board</button>{onAdminControls&&<button className="primary" disabled={editing} onClick={admin}>Clock in / out page</button>}</>:<button className="primary" disabled={editing} onClick={()=>setSignIn(true)}><LockKeyhole size={15}/> Clock people in or out</button>):onAdminControls&&<button className="primary" disabled={editing} onClick={admin}>Clock in / out page</button>}
+        <BoardOptions disabled={editing}>
+          {!plant&&<label className="board-option">Plant<select disabled={editing||layoutBusy} aria-label="Plant shown on the board" value={chosen} onChange={e=>changePlant(e.target.value)}><option value="*">All plants</option>{locations.map(p=><option key={p}>{p}</option>)}</select></label>}
+          {!custom&&<div className="board-option"><span id="board-display-label">Display</span><div className="board-display" role="radiogroup" aria-labelledby="board-display-label">{DISPLAYS.filter(([v])=>!fullscreen||v!=='scroll').map(([v,label,help])=><button key={v} type="button" role="radio" aria-checked={display===v} title={help} disabled={editing} onClick={()=>chooseDisplay(v)}>{label}</button>)}</div></div>}
+          <div className="board-option-actions">
+            {soundControl}
+            {fullscreen&&!editing&&<button className="secondary" disabled={layoutBusy} onClick={editLayout}><Pencil size={15}/> Edit layout</button>}
+            {canAdjust?(clockUnlocked?<><button className="secondary" disabled={editing} onClick={lockBoard}><LockKeyhole size={15}/> Lock board</button>{onAdminControls&&<button className="primary" disabled={editing} onClick={admin}>Clock in / out page</button>}</>:<button className="primary" disabled={editing} onClick={()=>setSignIn(true)}><LockKeyhole size={15}/> Clock people in or out</button>):onAdminControls&&<button className="primary" disabled={editing} onClick={admin}>Clock in / out page</button>}
+          </div>
+        </BoardOptions>
+        <button className="secondary board-tv-toggle" onClick={toggleFullscreen}>{fullscreen?<Minimize2 size={15}/>:<Monitor size={15}/>} {fullscreen?'Exit TV':'TV fullscreen'}</button>
       </div></header>
     {!fullscreen&&<div className="board-toolbar"><div className="search"><Search size={17}/><input aria-label="Search live board" disabled={editing} placeholder="Find a person, department or line…" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/></div><label className="checkbox-label"><input type="checkbox" disabled={editing} checked={onlyIn} onChange={e=>{setOnlyIn(e.target.checked);setPage(0)}}/>Clocked in only</label>{!editing&&<button className="secondary" disabled={layoutBusy} onClick={editLayout}><Pencil size={15}/> Edit layout</button>}<div className="tv-rest-setting"><label title="On the TV, the board steps aside on this schedule for 40 seconds of dark, moving attendance charts, and shifts a few pixels every two minutes, to protect the screen from burn-in.">Smart screen burn avoidance<select aria-label="Smart screen burn avoidance schedule" value={restMinutes} onChange={e=>{const v=Number(e.target.value);setRestMinutes(v);saveRestMinutes(v)}}>{REST_CHOICES.map(([m,label])=><option key={m} value={m}>{label}</option>)}</select></label><button type="button" className="secondary" onClick={previewRest}>Show it now</button></div></div>}
     {clockUnlocked&&canAdjust&&!editing&&<div className="board-admin-banner" role="status"><LockKeyhole size={15}/> Admin signed in · Tap any card to clock that person in or out</div>}
     {layoutError&&!editing&&<p role="alert">{layoutError}</p>}
     {editing&&<LayoutEditor layout={layout} fullscreen={fullscreen} onChange={updateDraft} onSave={saveLayout} onCancel={()=>{setDraft(null);setLayoutError('')}} busy={layoutBusy} error={layoutError} conflict={!!saved?.version&&saved.version!==editVersion}/>}
     {custom&&<div className="layout-caption">{editing?'Layout preview': 'Shared layout'} · {shownCount} of {people.length} matching employees{people.length>shownCount?' · Some groups are hidden':''} · Positions shown below names</div>}
-    <div className="board-stage-window" ref={windowRef}><div className="board-stage" ref={stage} style={custom?{'--layout-columns':layout.columns,'--layout-gap':layout.gap+'px','--board-card-width':layout.cardWidth+'px','--board-card-height':layout.cardHeight+'px','--board-photo-size':layout.photoSize+'px','--board-name-size':layout.fontSize+'px','--board-position-size':Math.max(9,layout.fontSize-2)+'px','--board-card-gap':'6px','--board-grid-padding':'6px'}:undefined}>{shown.map(([name,workers])=>{
-      const row=<BoardRow name={name} workers={workers} settings={settings} sort={custom?layout.sort:'position'} onDetails={editing?undefined:clockUnlocked&&canAdjust?(e=>setSelected(e.id)):onDetails} cardLayout={custom?layout:undefined} editing={editing} onCardSize={resizeCard} onCardMove={moveCard}/>;
-      return custom?<LayoutGroup key={name} name={name} config={layout.groups[name]} layout={layout} editing={editing} names={groupNames} onMove={(source,target)=>updateDraft({...layout,order:moveGroup(groupNames,source,target)})} onChange={config=>setDraft(previous=>normalizeLayout({...previous,groups:{...previous.groups,[name]:config}}))}>{row}</LayoutGroup>:<React.Fragment key={name}>{row}</React.Fragment>;
-    })}{!shown.length&&<div className="empty">No visible groups. Use Edit layout to show hidden groups, or clear your filters.</div>}</div></div>
+    <div className="board-stage-window" ref={windowRef}><div className="board-stage" ref={stage} style={custom?{'--layout-columns':layout.columns,'--layout-gap':layout.gap+'px','--board-card-width':layout.cardWidth+'px','--board-card-height':layout.cardHeight+'px','--board-photo-size':layout.photoSize+'px','--board-name-size':layout.fontSize+'px','--board-position-size':Math.max(9,layout.fontSize-2)+'px','--board-card-gap':'6px','--board-grid-padding':'6px'}:undefined}>{custom?shown.map(([name,workers])=>{
+      const row=<BoardRow name={name} workers={workers} settings={settings} sort={layout.sort} onDetails={rowDetails} cardLayout={layout} editing={editing} onCardSize={resizeCard} onCardMove={moveCard}/>;
+      return <LayoutGroup key={name} name={name} config={layout.groups[name]} layout={layout} editing={editing} names={groupNames} onMove={(source,target)=>updateDraft({...layout,order:moveGroup(groupNames,source,target)})} onChange={config=>setDraft(previous=>normalizeLayout({...previous,groups:{...previous.groups,[name]:config}}))}>{row}</LayoutGroup>;
+    }):boardSections(shown).map(block=>block.kind==='group'
+      ?<BoardRow key={block.group[0]} name={block.group[0]} workers={block.group[1]} settings={settings} onDetails={rowDetails}/>
+      :<section key={'production '+block.plant+' '+block.clusters[0].key} className="board-production" aria-label="Production">
+        <div className="board-production-label"><span>Production</span></div>
+        <div className="board-production-body">{block.clusters.map(cluster=>{const people=cluster.rows.flatMap(([,w])=>w);return <div className={'board-section'+(cluster.rows.length>1?' has-lines':'')} key={cluster.key}>
+          <div className="board-section-label" title={cluster.key}><h3>{cluster.key}</h3><small><b>{people.filter(e=>e.status==='IN').length}</b> / {people.length}</small></div>
+          <div className="board-section-rows">{cluster.rows.map(([name,workers])=><BoardRow key={name} name={name} workers={workers} settings={settings} onDetails={rowDetails} inSection caption={cluster.rows.length>1}/>)}</div>
+        </div>})}</div>
+      </section>)}{!shown.length&&<div className="empty">No visible groups. Use Edit layout to show hidden groups, or clear your filters.</div>}</div></div>
     {!custom&&fit&&mode==='large'&&<div className="tv-fit-footer"><strong>{'Showing '+shownCount+' of '+people.length+' people'}</strong><div className="board-page-controls"><button disabled={pages.length<2} onClick={()=>setPage((currentPage+pages.length-1)%pages.length)} aria-label="Previous TV page">Previous</button><span>Page {currentPage+1} / {pages.length}</span><button disabled={pages.length<2} onClick={()=>setPage((currentPage+1)%pages.length)} aria-label="Next TV page">Next</button><button onClick={()=>setRotating(!rotating)}>{rotating?'Pause rotation':'Resume rotation'}</button></div><span>{clockUnlocked&&canAdjust?'Select a card to clock that person in or out':'Select a card for details'}</span></div>}
     {resting&&<ScreenRest plant={chosen} employees={visibleEmployees} onWake={wake}/>}
     {signIn&&<BoardSignIn onSubmit={unlockBoard} onClose={()=>setSignIn(false)}/>}

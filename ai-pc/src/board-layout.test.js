@@ -80,3 +80,30 @@ test('empty Normal leaves equal shift halves for A/B and C/D',()=>{
     assert.equal(visibleBoardTeams([...people,{team:'N'}]).length,3);
   }
 });
+
+test('production rows sit together under section boxes, one row per line',async()=>{
+  const {groupProductionTogether,boardSections}=await import('./board-layout.js');
+  const p=(line,section)=>[{department:'PRODUCTION',line,production_section:section,team:'A'}];
+  const groups=[
+    ['PORT KLANG / OFFICE',[{department:'OFFICE'}]],
+    ['PORT KLANG / CONVERSION · FC',p('FC','CONVERSION')],
+    ['PORT KLANG / MAINTENANCE',[{department:'MAINTENANCE',team:'A'}]],
+    ['PORT KLANG / CONVERSION · MF',p('MF','CONVERSION')],
+    ['PORT KLANG / ROLL MAKING · RM1',p('RM1','ROLL MAKING')],
+    ['PORT KLANG / ROLL MAKING · RM2',p('RM2','ROLL MAKING')],
+  ];
+  const ordered=groupProductionTogether(groups);
+  assert.deepEqual(ordered.map(([n])=>n.split(' / ')[1]),['OFFICE','CONVERSION · FC','CONVERSION · MF','ROLL MAKING · RM1','ROLL MAKING · RM2','MAINTENANCE']);
+  const sections=boardSections(ordered);
+  assert.deepEqual(sections.map(s=>s.kind),['group','production','group']);
+  assert.deepEqual(sections[1].clusters.map(c=>[c.key,c.rows.length]),[['FC',1],['MF',1],['ROLL MAKING',2]]);
+});
+
+test('shift rows keep an empty Normal column so team boundaries line up', async()=>{
+  const {rowTeams}=await import('./board-layout.js');
+  const rm=[{id:1,team:'A',department:'PRODUCTION',section:'ROLL MAKING',line:'RM1'},{id:2,team:'B',department:'PRODUCTION',section:'ROLL MAKING',line:'RM1'}];
+  assert.deepEqual(rowTeams('P1 / RM1',rm).map(([team])=>team),['A','B','N']);
+  const store=[{id:3,team:'A',department:'STORE'},{id:4,team:'B',department:'STORE'}];
+  assert.deepEqual(rowTeams('P1 / STORE',store).map(([team])=>team),['A','B','N']);
+  assert.deepEqual(rowTeams('P1 / STORE',[{id:5,team:'N',department:'STORE'}]).map(([team])=>team),['N']);
+});
