@@ -103,3 +103,6 @@
 .redesigned-board.large-photo-board .board-rate{font-size:12.5px}
 .redesigned-board .board-line-title .board-rate{padding:0 4px;font-size:10px}
 .board-headcount .board-rate{align-self:center;margin:0 0 0 2px;font-size:12px}
+
+/* People with no team still get a header band like every other row, flagged amber so the gap gets fixed in Employees. */
+.redesigned-board .shift-group .shift-team-unassigned{--shift-accent:var(--warn);--shift-border:var(--warn-line);--shift-fill:#fff;--shift-heading:var(--warn-soft);--shift-ink:var(--warn-ink)}
